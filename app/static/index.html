@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>英语口语 · 和老师打电话</title>
+<style>
+:root{--pink:#ff8fa3;--pink-d:#e8637d;--blue:#5ec6f7;--bg1:#eef7ff;--bg2:#fff4f7;--green:#37c88a;--ink:#2c3e50}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:var(--ink);
+ background:linear-gradient(160deg,var(--bg1),var(--bg2));min-height:100vh;min-height:100dvh}
+.screen{display:none;min-height:100vh;min-height:100dvh;padding:16px;padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.screen.on{display:flex;flex-direction:column;align-items:center}
+h1{font-size:22px;margin:24px 0 4px}
+.sub{font-size:14px;color:#7a8899;margin-bottom:18px}
+.card{background:#fff;border-radius:22px;box-shadow:0 8px 30px rgba(80,120,160,.12);padding:22px;width:100%;max-width:420px}
+label{display:block;font-size:13px;color:#7a8899;margin:10px 0 4px}
+input,select{width:100%;font-size:17px;padding:12px 14px;border:2px solid #e3ecf5;border-radius:14px;outline:none;background:#fbfdff;color:var(--ink)}
+input:focus,select:focus{border-color:var(--blue)}
+button{font-family:inherit;border:none;cursor:pointer}
+.btn{display:block;width:100%;padding:15px;font-size:18px;font-weight:600;border-radius:16px;background:var(--pink);color:#fff;margin-top:16px;transition:transform .1s,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn.secondary{background:#eaf3fb;color:#5b7891}
+.btn.green{background:var(--green)}
+.err{color:#e84545;font-size:14px;margin-top:10px;min-height:18px;text-align:center}
+/* kid */
+#screen-kid{justify-content:space-between;gap:6px}
+.topbar{width:100%;max-width:760px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.topbar .spacer{flex:1}
+.timer{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;color:#3d5a78;background:#fff;border-radius:16px;padding:6px 16px;box-shadow:0 4px 14px rgba(80,120,160,.1)}
+.timer.warn{color:#e84545;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.pill{display:flex;align-items:center;gap:6px;background:#fff;border-radius:14px;padding:6px 10px;font-size:14px;box-shadow:0 4px 14px rgba(80,120,160,.08)}
+.pill select{border:none;background:transparent;padding:4px;font-size:15px;font-weight:600;width:auto}
+.mini{background:#fff;border-radius:14px;padding:10px 16px;font-size:15px;font-weight:600;color:#e8637d;box-shadow:0 4px 14px rgba(80,120,160,.08)}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;width:100%}
+.teacher{position:relative;width:min(42vw,190px);height:min(42vw,190px);border-radius:50%;background:radial-gradient(circle at 50% 35%,#fff,#ffe8ee);box-shadow:0 10px 30px rgba(230,140,160,.35),0 0 0 8px rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center}
+.teacher svg{width:86%;height:86%}
+.teacher.speaking{animation:bob .35s infinite alternate}
+@keyframes bob{to{transform:scale(1.03)}}
+.eye{animation:blink 4.5s infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.mouth{transform-origin:center center;transition:transform .12s}
+.teacher.speaking .mouth{animation:talk .28s infinite alternate}
+@keyframes talk{from{transform:scaleY(.7)}to{transform:scaleY(1.5)}}
+.tname{font-size:18px;font-weight:600;color:#5b7891}
+.status{font-size:19px;font-weight:600;min-height:28px;color:#3d5a78}
+.status.think{color:#f0a04b}
+.caption{font-size:16px;color:#6b7f93;min-height:46px;max-width:640px;line-height:1.35}
+.caption div{margin-top:2px}
+.caption .cap-en{color:#4a5f73;font-size:17px}
+.caption .cap-zh{font-size:14px;color:#8b9dae;line-height:1.3}
+.controls{display:flex;align-items:center;justify-content:center;gap:18px;width:100%;max-width:760px;padding-bottom:8px}
+.mic{width:110px;height:110px;border-radius:50%;background:linear-gradient(145deg,#ff9fb4,#f0708c);color:#fff;font-size:44px;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 28px rgba(240,112,140,.45);transition:transform .12s}
+.mic:active{transform:scale(.94)}
+.mic.listening{background:linear-gradient(145deg,#5ec6f7,#3a9fdb);box-shadow:0 0 0 0 rgba(94,198,247,.6);animation:ring 1.4s infinite}
+@keyframes ring{70%{box-shadow:0 0 0 22px rgba(94,198,247,0)}100%{box-shadow:0 0 0 0 rgba(94,198,247,0)}}
+.mic.disabled{opacity:.45;pointer-events:none}
+.cam{width:80px;height:80px;border-radius:50%;background:#fff;font-size:32px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(80,120,160,.18)}
+.cam:active{transform:scale(.94)}
+.hint{font-size:13px;color:#93a4b5}
+/* overlay */
+.overlay{position:fixed;inset:0;background:rgba(40,60,80,.45);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}
+.overlay.on{display:flex}
+.overlay .card{max-height:85vh;overflow:auto}
+.summary{font-size:17px;line-height:1.6;white-space:pre-wrap}
+/* parent */
+.pcard{margin-bottom:16px}
+.pcard h2{margin:0 0 4px;font-size:20px}
+.tag{display:inline-block;font-size:12px;padding:3px 10px;border-radius:10px;background:#eaf3fb;color:#5b7891;margin-right:6px}
+.mem{background:#f7fbff;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.55;white-space:pre-wrap;margin:10px 0}
+.sess{border-top:1px dashed #e3ecf5;padding:10px 0;font-size:15px;line-height:1.5}
+.sess .time{font-size:12px;color:#93a4b5}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.logout{background:transparent;color:#93a4b5;font-size:14px;margin-top:14px}
+</style>
+</head>
+<body>
+
+<!-- 首次设置 -->
+<div id="screen-setup" class="screen">
+  <h1>第一次使用 · 设置账号</h1>
+  <div class="sub">设置好以后，孩子用账号密码登录</div>
+  <div class="card">
+    <label>家长账号</label><input id="su-pu" placeholder="比如 liangzai" autocapitalize="off">
+    <label>家长密码（至少 4 位）</label><input id="su-pp" type="password" placeholder="家长自己记住">
+    <label style="margin-top:18px">孩子 1 名字</label><input id="su-c1n" placeholder="比如 大宝">
+    <label>孩子 1 登录账号</label><input id="su-c1u" placeholder="比如 kid1" autocapitalize="off">
+    <label>孩子 1 密码（至少 4 位，数字更好记）</label><input id="su-c1p" type="password">
+    <label style="margin-top:18px">孩子 2（没有就留空）</label>
+    <div class="row"><input id="su-c2n" placeholder="名字"><input id="su-c2u" placeholder="账号"><input id="su-c2p" type="password" placeholder="密码"></div>
+    <button class="btn" onclick="doSetup()">保存</button>
+    <div class="err" id="su-err"></div>
+  </div>
+</div>
+
+<!-- 登录 -->
+<div id="screen-login" class="screen">
+  <h1>和老师打电话学英语</h1>
+  <div class="sub">请输入账号和密码</div>
+  <div class="card">
+    <label>账号</label><input id="lg-u" autocapitalize="off" autocomplete="username">
+    <label>密码</label><input id="lg-p" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn" onclick="doLogin()">登录</button>
+    <div class="err" id="lg-err"></div>
+  </div>
+</div>
+
+<!-- 孩子页 -->
+<div id="screen-kid" class="screen">
+  <div class="topbar">
+    <div class="pill" id="who" style="font-weight:700;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis">👤</div>
+    <div class="timer" id="timer">15:00</div>
+    <div class="pill">难度
+      <select id="sel-level" onchange="saveSetting()">
+        <option value="1">L1 入门</option><option value="2">L2 初级</option>
+        <option value="3">L3 中级</option><option value="4">L4 进阶</option>
+      </select>
+    </div>
+    <div class="pill">语速
+      <select id="sel-speed" onchange="saveSetting()">
+        <option value="slow">慢</option><option value="normal">正常</option><option value="fast">快</option>
+      </select>
+    </div>
+    <div class="spacer"></div>
+    <button class="mini" onclick="endSession('button')">结束</button>
+    <button class="mini" onclick="doLogoutBtn()">退出登录</button>
+  </div>
+
+  <div class="stage">
+    <div class="teacher" id="teacher">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="46" fill="#ffe3ea"/>
+        <path d="M18 44c0-20 14-32 32-32s32 12 32 32c0-8-8-16-32-16s-32 8-32 16z" fill="#6b4a3a"/>
+        <ellipse class="eye" cx="37" cy="48" rx="4.5" ry="5.5" fill="#3d2b22"/>
+        <ellipse class="eye" cx="63" cy="48" rx="4.5" ry="5.5" fill="#3d2b22"/>
+        <circle cx="38.5" cy="46" r="1.6" fill="#fff"/><circle cx="64.5" cy="46" r="1.6" fill="#fff"/>
+        <ellipse cx="28" cy="60" rx="6" ry="3.4" fill="#ffb3c2" opacity=".7"/>
+        <ellipse cx="72" cy="60" rx="6" ry="3.4" fill="#ffb3c2" opacity=".7"/>
+        <ellipse class="mouth" cx="50" cy="66" rx="8" ry="5" fill="#c94b5e"/>
+      </svg>
+    </div>
+    <div class="tname" id="tname">Teacher Emma</div>
+    <div class="status" id="status">点下面的绿色按钮开始</div>
+    <div class="caption" id="caption"></div>
+    <button class="btn green" id="startBtn" style="max-width:300px" onclick="startSession()">开始聊</button>
+  </div>
+
+  <div class="controls">
+    <button class="cam" id="camBtn" onclick="lookAtChild()" title="给老师看">📷</button>
+    <button class="mic disabled" id="micBtn" onclick="toggleMic()">🎤</button>
+  </div>
+  <div class="hint" id="hint">老师说话时点 🎤 可以直接开口打断</div>
+</div>
+
+<!-- 管理员后台 -->
+<div id="screen-parent" class="screen">
+  <h1>管理员后台</h1>
+  <div class="sub" id="p-title"></div>
+  <div id="p-kids" style="width:100%;max-width:520px"></div>
+  <div class="card pcard" style="width:100%;max-width:520px">
+    <h2>加一个孩子账号</h2>
+    <div class="row"><input id="ac-n" placeholder="名字"><input id="ac-u" placeholder="账号"></div>
+    <div class="row" style="margin-top:8px"><input id="ac-p" placeholder="密码（4位以上）"><button class="btn" style="margin:0" onclick="addChild()">添加</button></div>
+    <div class="hint" style="text-align:left">新孩子自动用下面的全局默认设置。</div>
+    <div class="err" id="ac-err"></div>
+  </div>
+
+  <div class="card pcard" style="width:100%;max-width:520px">
+    <h2>全局设置</h2>
+    <label>默认聊天时长（分钟）</label>
+    <input id="g-dur" type="number" min="1" max="120" step="1" placeholder="例如 15">
+    <div class="row">
+      <div style="flex:1"><label>默认声音</label><select id="g-voice"></select></div>
+      <div style="flex:1"><label>默认语速</label><select id="g-speed"><option value="slow">慢</option><option value="normal">正常</option><option value="fast">快</option></select></div>
+    </div>
+    <div class="row">
+      <div style="flex:1"><label>默认难度</label><select id="g-diff"><option value="1">L1 入门</option><option value="2">L2 初级</option><option value="3">L3 中级</option><option value="4">L4 进阶</option></select></div>
+      <div style="flex:1"><label>默认性格</label><select id="g-persona"><option>温柔</option><option>活泼</option><option>幽默</option><option>耐心</option></select></div>
+    </div>
+    <label>默认老师名字</label><input id="g-tname" placeholder="Emma">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="g-apply" style="width:auto;margin:0">同时把这个声音应用到所有孩子</label>
+    <button class="btn" onclick="saveGlobal()">保存全局设置</button>
+    <div class="err" id="g-err"></div>
+  </div>
+
+  <div class="card pcard" style="width:100%;max-width:520px">
+    <h2>接口设置</h2>
+    <label>API 地址</label><input id="c-url" placeholder="https://…/chat/completions" autocapitalize="off">
+    <label>API Key（已保存尾号 <span id="c-tail">----</span>，留空不改）</label><input id="c-key" type="password" placeholder="留空表示不修改" autocomplete="off">
+    <div class="row">
+      <div style="flex:1"><label>老师模型</label><input id="c-model" list="model-list" autocapitalize="off"></div>
+      <div style="flex:1"><label>翻译模型</label><input id="c-tmodel" list="model-list" autocapitalize="off"></div>
+    </div>
+    <datalist id="model-list">
+      <option value="deepseek-v4.1-flash-1214"><option value="deepseek-v4.1-flash-economy"><option value="deepseek-v4.1-flash"><option value="deepseek-v4-pro"><option value="doubao-seed-2.1-pro"><option value="doubao-seed-2.1-lite"><option value="doubao-seed-2.0-mini"><option value="kimi-k3.1-pro"><option value="glm-5.4"><option value="minimax-m4">
+    </datalist>
+    <div class="row">
+      <button class="btn secondary" onclick="testApi()">测试连接</button>
+      <button class="btn green" onclick="saveApi()">保存接口</button>
+    </div>
+    <div class="err" id="c-err"></div>
+  </div>
+
+  <div class="card pcard" style="width:100%;max-width:520px">
+    <h2>改管理员密码</h2>
+    <div class="row"><input id="pw-old" type="password" placeholder="原密码" autocomplete="off"><input id="pw-new" type="password" placeholder="新密码（4位以上）" autocomplete="off"></div>
+    <button class="btn secondary" onclick="changePw()">修改密码</button>
+    <div class="err" id="pw-err"></div>
+  </div>
+  <button class="logout" onclick="doLogout()">退出登录</button>
+</div>
+
+<!-- 结束小结 -->
+<div class="overlay" id="ov">
+  <div class="card">
+    <h1 style="margin-top:0">今天的记录</h1>
+    <div class="summary" id="ov-text"></div>
+    <button class="btn" onclick="closeOverlay()">好</button>
+  </div>
+</div>
+
+<script>
+let S = { acct:null, settings:null, sessionId:null, timer:null, left:0, rec:null, chunks:[], recordTimer:null,
+          audioCtx:null, stream:null, playing:false, state:'idle', autoListen:false, active:false };
+const $ = id => document.getElementById(id);
+const audio = new Audio();
+audio.preload = 'auto';
+
+function show(id){
+  document.querySelectorAll('.screen').forEach(e=>e.classList.remove('on'));
+  $(id).classList.add('on');
+}
+async function api(path, opts={}){
+  const r = await fetch(path, Object.assign({credentials:'same-origin'}, opts));
+  let d = {}; try{ d = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(d.error || ('错误 '+r.status));
+  return d;
+}
+function jpost(path, body){
+  return api(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body||{})});
+}
+
+// ---------- 初始化 ----------
+async function boot(){
+  try{
+    const st = await api('/api/state');
+    if(st.setup_needed){ show('screen-setup'); return; }
+    if(!st.account){ show('screen-login'); return; }
+    if(st.account.role === 'child'){ enterKid(st); }
+    else { S.acct = st.account; show('screen-parent'); loadParent(); }
+  }catch(e){ show('screen-login'); $('lg-err').textContent = '连不上服务器：'+e.message; }
+}
+async function doSetup(){
+  const kids = [];
+  if($('su-c1n').value.trim()) kids.push({name:$('su-c1n').value, username:$('su-c1u').value, password:$('su-c1p').value});
+  if($('su-c2n').value.trim()) kids.push({name:$('su-c2n').value, username:$('su-c2u').value, password:$('su-c2p').value});
+  try{
+    await jpost('/api/setup', {parent_username:$('su-pu').value, parent_password:$('su-pp').value, children:kids});
+    show('screen-login'); $('lg-err').textContent = '设置好了，请登录';
+  }catch(e){ $('su-err').textContent = e.message; }
+}
+async function doLogin(){
+  try{
+    await jpost('/api/login', {username:$('lg-u').value, password:$('lg-p').value});
+    $('lg-err').textContent = '';
+    boot();
+  }catch(e){ $('lg-err').textContent = e.message; }
+}
+async function doLogoutBtn(){
+  const msg = S.active ? '正在上课，退出会结束这次聊天。确定退出登录吗？' : '确定退出登录吗？';
+  if(!confirm(msg)) return;
+  await doLogout();
+}
+async function doLogout(){
+  if(S.active) await endSession('logout');
+  await jpost('/api/logout', {});
+  S.acct = null; show('screen-login');
+}
+
+// ---------- 孩子页 ----------
+function enterKid(st){
+  S.acct = st.account; S.settings = st.settings;
+  $('who').textContent = '👤 ' + (st.account.name || st.account.username);
+  $('sel-level').value = String(st.settings.difficulty || 1);
+  $('sel-speed').value = st.settings.speed || 'slow';
+  $('tname').textContent = 'Teacher ' + (st.settings.teacher_name || 'Emma');
+  $('timer').textContent = '15:00'; $('timer').classList.remove('warn');
+  $('caption').textContent = ''; $('status').textContent = '点下面的绿色按钮开始';
+  $('startBtn').style.display = 'block';
+  $('micBtn').classList.add('disabled'); $('micBtn').classList.remove('listening');
+  show('screen-kid');
+  unlockAudio();
+}
+async function saveSetting(){
+  try{
+    await jpost('/api/child/settings', {difficulty: parseInt($('sel-level').value), speed: $('sel-speed').value});
+    S.settings.difficulty = parseInt($('sel-level').value); S.settings.speed = $('sel-speed').value;
+  }catch(e){}
+}
+function unlockAudio(){
+  try{ audio.src = 'data:audio/mp3;base64,//uQxAAA='; audio.play().catch(()=>{}); audio.pause(); }catch(e){}
+}
+
+async function startSession(){
+  $('startBtn').style.display = 'none';
+  $('status').textContent = '老师正在接通…';
+  setThinking(true);
+  try{
+    const d = await jpost('/api/chat/start', {});
+    S.sessionId = d.session_id; S.active = true; S.left = d.duration;
+    $('micBtn').classList.remove('disabled');
+    setCaption('', d.text, d.zh);
+    startTimer();
+    setStatus('老师说话中…');
+    await playAudio(d.audio);
+  }catch(e){
+    $('status').textContent = '连不上老师：'+e.message;
+    $('startBtn').style.display = 'block'; setThinking(false);
+  }
+}
+
+function startTimer(){
+  clearInterval(S.timer);
+  tick();
+  S.timer = setInterval(tick, 1000);
+}
+function tick(){
+  if(!S.active) return;
+  const m = Math.floor(S.left/60), s = S.left%60;
+  $('timer').textContent = String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  if(S.left <= 60) $('timer').classList.add('warn');
+  if(S.left <= 0){ endSession('time'); return; }
+  S.left--;
+}
+
+function setStatus(t){ $('status').textContent = t; $('status').classList.remove('think'); }
+function setThinking(on){
+  $('status').textContent = on ? '老师在思考…' : $('status').textContent;
+  $('status').classList.toggle('think', on);
+  $('teacher').classList.toggle('speaking', on);
+}
+
+function playAudio(b64){
+  return new Promise(resolve=>{
+    audio.onended = ()=>{ $('teacher').classList.remove('speaking'); resolve(); };
+    audio.onerror = ()=>{ resolve(); };
+    audio.src = 'data:audio/mpeg;base64,' + b64;
+    audio.play().then(()=>{ $('teacher').classList.add('speaking'); }).catch(()=>{
+      setStatus('点 🎤 继续说'); S.state = 'idle'; resolve();
+    });
+  });
+}
+
+// ---------- 录音 ----------
+function toggleMic(){
+  if(!S.active) return;
+  if(S.state === 'recording'){ stopRecording(); }
+  else { if(audio && !audio.paused){ audio.pause(); $('teacher').classList.remove('speaking'); } startRecording(); }
+}
+async function startRecording(){
+  if(S.state === 'recording' || S.state === 'thinking') return;
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    S.stream = stream;
+    let mime = '';
+    if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mime = 'audio/webm;codecs=opus';
+    else if(MediaRecorder.isTypeSupported('audio/mp4')) mime = 'audio/mp4';
+    S.rec = new MediaRecorder(stream, mime ? {mimeType:mime} : undefined);
+    S.chunks = [];
+    S.rec.ondataavailable = e=>{ if(e.data && e.data.size) S.chunks.push(e.data); };
+    S.rec.onstop = onRecStop;
+    S.rec.start(200);
+    S.state = 'recording';
+    $('micBtn').classList.add('listening');
+    setStatus('在听你说…');
+    $('caption').textContent = '';
+    startSilenceWatch(stream);
+  }catch(e){
+    setStatus('麦克风打不开：'+(e.message||'请允许使用麦克风'));
+  }
+}
+function startSilenceWatch(stream){
+  const ctx = new (window.AudioContext||window.webkitAudioContext)();
+  S.audioCtx = ctx;
+  const src = ctx.createMediaStreamSource(stream);
+  const an = ctx.createAnalyser(); an.fftSize = 512;
+  src.connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  let started = false, lastLoud = 0, t0 = Date.now();
+  clearInterval(S.recordTimer);
+  S.recordTimer = setInterval(()=>{
+    if(S.state !== 'recording'){ clearInterval(S.recordTimer); return; }
+    an.getByteTimeDomainData(buf);
+    let sum = 0; for(let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; sum += v*v; }
+    const rms = Math.sqrt(sum/buf.length);
+    const now = Date.now();
+    if(rms > 0.035){ started = true; lastLoud = now; }
+    if(started && now - lastLoud > 800){ stopRecording(); }
+    else if(!started && now - t0 > 6000){ stopRecording(); }
+    else if(now - t0 > 15000){ stopRecording(); }
+  }, 100);
+}
+function stopRecording(){
+  if(S.state !== 'recording') return;
+  S.state = 'thinking';
+  clearInterval(S.recordTimer);
+  $('micBtn').classList.remove('listening');
+  try{ S.rec.stop(); }catch(e){}
+  try{ S.stream.getTracks().forEach(t=>t.stop()); }catch(e){}
+  try{ if(S.audioCtx) S.audioCtx.close(); }catch(e){}
+}
+function setCaption(heard, en, zh){
+  const c = $('caption');
+  c.innerHTML = '';
+  function line(txt, cls){ if(!txt) return; const d = document.createElement('div'); d.className = cls; d.textContent = txt; c.appendChild(d); }
+  if(heard) line('👦 ' + heard, 'cap-heard');
+  if(en) line('👩 ' + en, 'cap-en');
+  if(zh) line('中文：' + zh, 'cap-zh');
+}
+// 流式一轮对话：后端按句返回文字+音频，第一句到了就先播，后面边播边合成
+async function streamTurn(blob){
+  const resp = await fetch('/api/chat/turn_stream', {method:'POST', credentials:'same-origin',
+    headers:{'Content-Type': blob.type, 'X-Session-Id': S.sessionId}, body: blob});
+  if(!resp.ok || !resp.body){
+    let e = {}; try{ e = await resp.json(); }catch(_){}
+    throw new Error(e.error || ('错误 ' + resp.status));
+  }
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', meta = {heard:'', look:false}, reply = '', zh = '', doneReply = null, errMsg = '';
+  const segs = [];
+  let pumping = false;
+  async function pump(){
+    if(pumping) return; pumping = true;
+    try{
+      while(segs.length){
+        const sg = segs.shift();
+        if(sg.audio){ setThinking(true); setStatus('老师说话中…'); await playAudio(sg.audio); }
+      }
+    }finally{ pumping = false; }
+  }
+  function onEvent(ev){
+    if(ev.type === 'meta'){
+      meta = ev;
+      setCaption(ev.heard, '', '');
+    } else if(ev.type === 'seg'){
+      reply += (reply ? ' ' : '') + ev.text;
+      setCaption(meta.heard, reply, zh);
+      segs.push(ev);
+      pump();
+    } else if(ev.type === 'zh'){
+      zh = ev.text || '';
+      setCaption(meta.heard, reply, zh);
+    } else if(ev.type === 'done'){
+      doneReply = ev.reply;
+      if(ev.zh) zh = ev.zh;
+      if(!reply && ev.reply) reply = ev.reply;
+      setCaption(meta.heard, reply, zh);
+    }
+  }
+  while(true){
+    const r = await reader.read();
+    if(r.done) break;
+    buf += dec.decode(r.value, {stream:true});
+    let i;
+    while((i = buf.indexOf('\n')) >= 0){
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i+1);
+      if(!line) continue;
+      try{ onEvent(JSON.parse(line)); }catch(_){}
+    }
+  }
+  if(buf.trim()){ try{ onEvent(JSON.parse(buf)); }catch(_){} }
+  while(pumping) await new Promise(r=>setTimeout(r, 40));
+  if(segs.length){ await pump(); while(pumping) await new Promise(r=>setTimeout(r, 40)); }
+  return {heard: meta.heard, reply: doneReply || reply, look: meta.look};
+}
+
+async function onRecStop(){
+  const blob = new Blob(S.chunks, {type: S.rec.mimeType || 'audio/webm'});
+  if(blob.size < 800){ S.state = 'idle'; setStatus('没听清，再说一次吧'); return; }
+  setThinking(true);
+  try{
+    const d = await streamTurn(blob);
+    setThinking(false);
+    if(d.look && S.active){ await lookAtChild(); }
+    else if(S.active){ S.state = 'idle'; setStatus('点 🎤 继续说'); }
+  }catch(e){
+    setThinking(false); S.state = 'idle'; setStatus('出了点问题：'+e.message);
+  }
+}
+
+// ---------- 摄像头 ----------
+async function lookAtChild(){
+  if(!S.active || S.state === 'thinking') return;
+  if(audio && !audio.paused){ audio.pause(); $('teacher').classList.remove('speaking'); }
+  setStatus('让老师看看…'); setThinking(true);
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1280}, height:{ideal:720}}, audio:false});
+    const video = document.createElement('video');
+    video.srcObject = stream; video.setAttribute('playsinline',''); video.muted = true;
+    await video.play();
+    await new Promise(r=>setTimeout(r, 900));
+    const c = document.createElement('canvas');
+    const w = 960, h = Math.round(w * (video.videoHeight||720) / (video.videoWidth||1280));
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(video, 0, 0, w, h);
+    stream.getTracks().forEach(t=>t.stop());
+    const blob = await new Promise(r=>c.toBlob(r, 'image/jpeg', 0.8));
+    $('caption').textContent = '📷 给老师看了一张';
+    const d = await api('/api/chat/look', {method:'POST', headers:{'Content-Type':'image/jpeg','X-Session-Id':S.sessionId}, body: blob});
+    setCaption('', d.reply, d.zh);
+    setThinking(false); setStatus('老师说话中…');
+    await playAudio(d.audio);
+    S.state = 'idle';
+    if(S.active) setStatus('点 🎤 继续说');
+  }catch(e){
+    setThinking(false); S.state = 'idle';
+    setStatus('摄像头打不开：'+(e.message||'请允许使用摄像头'));
+  }
+}
+
+// ---------- 结束 ----------
+async function endSession(reason){
+  if(!S.active) return;
+  S.active = false;
+  clearInterval(S.timer);
+  $('micBtn').classList.add('disabled'); $('micBtn').classList.remove('listening');
+  if(S.state === 'recording') stopRecording();
+  try{ audio.pause(); }catch(e){}
+  const sid = S.sessionId;
+  S.sessionId = null;
+  S.state = 'thinking';
+  if(reason === 'logout'){ try{ await jpost('/api/chat/end', {session_id:sid}); }catch(e){} return; }
+  $('status').textContent = '老师在写今天的记录…';
+  try{
+    const d = await jpost('/api/chat/end', {session_id: sid});
+    $('ov-text').textContent = d.summary || '（这次没聊多久，没有记录）';
+    $('ov').classList.add('on');
+  }catch(e){
+    $('status').textContent = '记录没存上：'+e.message;
+  }
+  S.state = 'idle';
+  $('startBtn').style.display = 'block';
+  $('status').textContent = '结束啦，下次再聊';
+}
+function closeOverlay(){
+  $('ov').classList.remove('on');
+  $('caption').textContent = '';
+  $('timer').textContent = '15:00'; $('timer').classList.remove('warn');
+  $('status').textContent = '点下面的绿色按钮开始';
+}
+
+// ---------- 管理员后台 ----------
+let PG = null;
+const LVLN = {1:'L1 入门',2:'L2 初级',3:'L3 中级',4:'L4 进阶'};
+const SPN = {slow:'慢',normal:'正常',fast:'快'};
+async function loadParent(){
+  const d = await api('/api/parent/overview');
+  PG = d;
+  $('p-title').textContent = '管理员：' + ((S.acct && S.acct.username) || '');
+  $('g-dur').value = Math.round((d.defaults.duration_sec||900)/60);
+  $('g-voice').innerHTML = Object.entries(d.voices).map(([k,v])=>`<option value="${k}" ${k===d.defaults.default_voice?'selected':''}>${v}</option>`).join('');
+  $('g-speed').value = d.defaults.default_speed;
+  $('g-diff').value = d.defaults.default_difficulty;
+  $('g-persona').value = d.defaults.default_persona;
+  $('g-tname').value = d.defaults.default_teacher_name;
+  $('c-url').value = d.config.ark_url;
+  $('c-model').value = d.config.ark_model;
+  $('c-tmodel').value = d.config.trans_model;
+  $('c-tail').textContent = d.config.ark_key_tail || '未设置';
+  $('c-key').value = '';
+  const box = $('p-kids'); box.innerHTML = '';
+  if(!d.children.length) box.innerHTML = '<div class="card">还没有孩子账号，在下面加一个。</div>';
+  const voiceOpts = sel => Object.entries(d.voices).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${v}</option>`).join('');
+  const personaOpts = sel => ['温柔','活泼','幽默','耐心'].map(v=>`<option ${v===sel?'selected':''}>${v}</option>`).join('');
+  const lvlOpts = sel => Object.entries(LVLN).map(([k,v])=>`<option value="${k}" ${String(k)===String(sel)?'selected':''}>${v}</option>`).join('');
+  const spOpts = sel => Object.entries(SPN).map(([k,v])=>`<option value="${k}" ${k===sel?'selected':''}>${v}</option>`).join('');
+  const gMin = Math.round((d.defaults.duration_sec||900)/60);
+  d.children.forEach(ch=>{
+    const p = ch.profile || {};
+    const st = ch.settings || {};
+    let mem = '';
+    if(p.who) mem += '孩子是谁：'+p.who+'\n';
+    if(p.level) mem += '英语水平：'+p.level+'\n';
+    if(p.traits) mem += '特点：'+p.traits+'\n';
+    if(p.progress) mem += '进步：'+p.progress+'\n';
+    if(p.mistakes && p.mistakes.length) mem += '常错点：'+p.mistakes.filter(x=>x).join('；')+'\n';
+    if(p.next) mem += '下次聊：'+p.next+'\n';
+    const dmin = st.duration_sec > 0 ? Math.round(st.duration_sec/60) : '';
+    let html = `<h2>${esc(ch.name)} <span class="tag">账号 ${esc(ch.username)}</span></h2>
+      <div><span class="tag">${LVLN[st.difficulty]||'L1 入门'}</span><span class="tag">语速${SPN[st.speed]||'慢'}</span><span class="tag">老师 ${esc(st.teacher_name)}</span><span class="tag">时长 ${Math.round((st.duration||900)/60)} 分钟</span></div>
+      <div class="mem">${mem ? esc(mem) : '还没有记忆，聊一次就有了'}</div>
+      <label>老师名字</label><input id="tn-${ch.id}" value="${esc(st.teacher_name)}">
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1"><label>声音</label><select id="vo-${ch.id}">${voiceOpts(st.voice)}</select></div>
+        <div style="flex:1"><label>性格</label><select id="pe-${ch.id}">${personaOpts(st.persona)}</select></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1"><label>难度</label><select id="df-${ch.id}">${lvlOpts(st.difficulty)}</select></div>
+        <div style="flex:1"><label>语速</label><select id="sp-${ch.id}">${spOpts(st.speed)}</select></div>
+      </div>
+      <label>聊天时长（分钟，留空 = 全局默认 ${gMin} 分钟）</label><input id="du-${ch.id}" type="number" min="1" max="120" value="${dmin}" placeholder="全局默认 ${gMin}">
+      <button class="btn secondary" onclick="saveParentSettings('${ch.id}')">保存孩子设置</button>
+      <div style="margin-top:12px">`;
+    if(ch.sessions.length){
+      ch.sessions.forEach(s=>{
+        const t = (s.started_at||'').replace('T',' ').slice(0,16);
+        html += `<div class="sess"><div class="time">${t} · 说了 ${s.turns} 次</div>${esc(s.summary||'')}</div>`;
+      });
+    } else { html += '<div class="sess">还没有聊天记录</div>'; }
+    html += '</div>';
+    const card = document.createElement('div'); card.className = 'card pcard';
+    card.innerHTML = html;
+    box.appendChild(card);
+  });
+}
+function esc(s){ return String(s||'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function pm(id, txt, ok){ const e=$(id); e.style.color = ok ? '#2a9d5c' : '#e84545'; e.textContent = txt; }
+async function saveParentSettings(id){
+  try{
+    await jpost('/api/parent/settings', {child_id:id, teacher_name:$('tn-'+id).value, voice:$('vo-'+id).value,
+      persona:$('pe-'+id).value, difficulty:$('df-'+id).value, speed:$('sp-'+id).value, duration_min:$('du-'+id).value});
+    await loadParent();
+    alert('保存好了');
+  }catch(e){ alert(e.message); }
+}
+async function saveGlobal(){
+  try{
+    await jpost('/api/admin/settings', {duration_min:$('g-dur').value, default_voice:$('g-voice').value,
+      default_speed:$('g-speed').value, default_difficulty:$('g-diff').value, default_persona:$('g-persona').value,
+      default_teacher_name:$('g-tname').value, apply_voice_to_all:$('g-apply').checked});
+    $('g-apply').checked = false;
+    await loadParent();
+    pm('g-err', '已保存', true);
+  }catch(e){ pm('g-err', e.message, false); }
+}
+async function saveApi(){
+  try{
+    await jpost('/api/admin/settings', {ark_url:$('c-url').value, ark_key:$('c-key').value,
+      ark_model:$('c-model').value, trans_model:$('c-tmodel').value});
+    await loadParent();
+    pm('c-err', '已保存，立即生效', true);
+  }catch(e){ pm('c-err', e.message, false); }
+}
+async function testApi(){
+  pm('c-err', '测试中…', true);
+  try{
+    const d = await jpost('/api/admin/test', {ark_url:$('c-url').value, ark_key:$('c-key').value,
+      ark_model:$('c-model').value, trans_model:$('c-tmodel').value});
+    const r = d.results, a = r.teacher, b = r.trans;
+    const line = (n,x)=> n+'：'+(x.ok ? '✅ '+x.ms+'ms' : '❌ '+(x.status||'')+' '+(x.detail||''));
+    pm('c-err', (d.ok?'连接正常·':'有问题·')+line('老师模型',a)+'；'+line('翻译模型',b), d.ok);
+  }catch(e){ pm('c-err', e.message, false); }
+}
+async function changePw(){
+  try{
+    await jpost('/api/admin/password', {old:$('pw-old').value, new:$('pw-new').value});
+    $('pw-old').value=''; $('pw-new').value='';
+    pm('pw-err', '密码已改好', true);
+  }catch(e){ pm('pw-err', e.message, false); }
+}
+async function addChild(){
+  try{
+    await jpost('/api/parent/child', {name:$('ac-n').value, username:$('ac-u').value, password:$('ac-p').value});
+    $('ac-n').value=''; $('ac-u').value=''; $('ac-p').value=''; $('ac-err').textContent='已添加';
+    $('ac-err').style.color = '#2a9d5c';
+    loadParent();
+  }catch(e){ $('ac-err').style.color = '#e84545'; $('ac-err').textContent = e.message; }
+}
+
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden && S.active && S.state==='recording') stopRecording(); });
+boot();
+</script>
+</body>
+</html>

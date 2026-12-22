@@ -1,0 +1,13 @@
+name: english-tutor
+
+services:
+  english-tutor:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8181:8181"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/base/data
+      - ./models:/models
