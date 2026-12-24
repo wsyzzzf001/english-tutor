@@ -106,6 +106,7 @@ button{font-family:inherit;border:none;cursor:pointer}
     <button class="btn" onclick="doLogin()">登录</button>
     <div class="err" id="lg-err"></div>
   </div>
+  <div class="hint" id="ver" style="opacity:.55;font-size:12px;margin-top:14px"></div>
 </div>
 
 <!-- 孩子页 -->
@@ -211,6 +212,7 @@ button{font-family:inherit;border:none;cursor:pointer}
     <div class="err" id="pw-err"></div>
   </div>
   <button class="logout" onclick="doLogout()">退出登录</button>
+  <div class="hint" id="ver2" style="opacity:.55;font-size:12px;margin-top:10px"></div>
 </div>
 
 <!-- 结束小结 -->
@@ -245,7 +247,18 @@ function jpost(path, body){
 }
 
 // ---------- 初始化 ----------
+async function loadVersion(){
+  try{
+    const h = await (await fetch('/api/health')).json();
+    if(h && h.version){
+      const t = 'english-tutor v' + h.version;
+      if($('ver')) $('ver').textContent = t;
+      if($('ver2')) $('ver2').textContent = t;
+    }
+  }catch(e){}
+}
 async function boot(){
+  loadVersion();
   try{
     const st = await api('/api/state');
     if(st.setup_needed){ show('screen-setup'); return; }

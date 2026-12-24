@@ -15,6 +15,21 @@ DATA = BASE / "data"
 DATA.mkdir(parents=True, exist_ok=True)
 DB = DATA / "app.db"
 STATIC = Path(__file__).parent / "static"
+
+
+def _read_version():
+    """版本号唯一来源：仓库根目录的 VERSION 文件（容器里在 /app/VERSION）"""
+    for p in (Path(__file__).resolve().parent.parent / "VERSION", Path(__file__).resolve().parent / "VERSION"):
+        try:
+            v = p.read_text().strip()
+            if v:
+                return v
+        except Exception:
+            pass
+    return "0.0.0"
+
+
+APP_VERSION = _read_version()
 FFMPEG = os.environ.get("XM_FFMPEG", "ffmpeg")
 
 ARK_URL = os.environ.get("XM_ARK_URL", "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions")
@@ -977,7 +992,7 @@ JSON 结构：{{"summary": "...", "profile": {{"who":"...","level":"...","traits
 
 @app.get("/api/health")
 async def health():
-    return {"ok": True, "time": now()}
+    return {"ok": True, "version": APP_VERSION, "time": now()}
 
 
 init_db()

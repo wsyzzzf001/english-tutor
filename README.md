@@ -1,5 +1,7 @@
 # English Tutor — 英语口语 AI 外教
 
+[![version](https://img.shields.io/badge/version-1.1.0-blue)](CHANGELOG.md)
+
 A self-hosted, browser-based voice tutor for kids learning English. One teacher page, one admin dashboard, zero extra cost: **speech-to-text (faster-whisper) + LLM chat (any OpenAI-compatible API) + text-to-speech (edge-tts)** all run locally or on free tiers.
 
 Works on an iPad (recommended), phone or desktop browser. No app, no login to a third-party service, no data leaves your own server except the chat/completion calls to the API you configure.
@@ -73,6 +75,10 @@ All settings are environment variables; the admin dashboard can override the LLM
 | `XM_FFMPEG` | `ffmpeg` | ffmpeg binary path |
 | `XM_PORT` | `8181` | Public (HTTPS) port |
 | `XM_INNER_PORT` | `18181` | Internal uvicorn port |
+
+## Version
+
+Current version: **v1.1.0**. The `VERSION` file at the repo root is the single source of truth — the backend reads it at startup and returns it from `GET /api/health` as `version`; the login and admin pages display it. Release notes live in [CHANGELOG.md](CHANGELOG.md); git tags follow `vX.Y.Z`.
 
 ## Security notes
 

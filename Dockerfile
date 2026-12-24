@@ -10,6 +10,7 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY app /app/app
+COPY VERSION /app/VERSION
 
 ENV XM_BASE=/base XM_MODEL_DIR=/models ASR_MODEL=base TZ=Asia/Shanghai
 

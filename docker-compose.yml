@@ -3,6 +3,7 @@ name: english-tutor
 services:
   english-tutor:
     build: .
+    image: english-tutor:1.1.0
     restart: unless-stopped
     ports:
       - "8181:8181"
