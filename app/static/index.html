@@ -224,7 +224,8 @@ button{font-family:inherit;border:none;cursor:pointer}
 
 <script>
 let S = { acct:null, settings:null, sessionId:null, timer:null, left:0, rec:null, chunks:[], recordTimer:null,
-          audioCtx:null, stream:null, playing:false, state:'idle', autoListen:false, active:false };
+          audioCtx:null, stream:null, playing:false, state:'idle', autoListen:false, active:false,
+          gen:0, abort:null, audioResolve:null, pendingB64:null };
 const $ = id => document.getElementById(id);
 const audio = new Audio();
 audio.preload = 'auto';
@@ -300,11 +301,40 @@ async function saveSetting(){
     S.settings.difficulty = parseInt($('sel-level').value); S.settings.speed = $('sel-speed').value;
   }catch(e){}
 }
-function unlockAudio(){
-  try{ audio.src = 'data:audio/mp3;base64,//uQxAAA='; audio.play().catch(()=>{}); audio.pause(); }catch(e){}
+// ---- 声音：解锁 + 播放（WebAudio 优先，<audio> 兜底，失败要有提示不静默） ----
+let AC = null, curSrc = null;
+function getAC(){
+  if(AC) return AC;
+  try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ AC = null; }
+  return AC;
 }
+function silentWav(){
+  const n = 2000, buf = new ArrayBuffer(44 + n*2), v = new DataView(buf);
+  const w = (o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i, s.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4, 36+n*2, true); w(8,'WAVEfmt '); v.setUint32(16,16,true);
+  v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,8000,true);
+  v.setUint32(28,16000,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,'data'); v.setUint32(40, n*2, true);
+  const u8 = new Uint8Array(buf); let bin = '';
+  for(let i=0;i<u8.length;i+=4096) bin += String.fromCharCode.apply(null, u8.subarray(i,i+4096));
+  return 'data:audio/wav;base64,' + btoa(bin);
+}
+function unlockAudio(){
+  const ac = getAC();
+  try{ if(ac && ac.state === 'suspended') ac.resume().catch(()=>{}); }catch(e){}
+  try{
+    if(!window.__unlockedEl && audio.paused && !curSrc){
+      audio.src = silentWav();
+      const p = audio.play();
+      if(p && p.then) p.then(()=>{ window.__unlockedEl = true; try{ audio.pause(); }catch(e){} }).catch(()=>{});
+      else window.__unlockedEl = true;
+    }
+  }catch(e){}
+}
+document.addEventListener('pointerdown', ()=>{ unlockAudio(); }, true);
 
 async function startSession(){
+  unlockAudio();
   $('startBtn').style.display = 'none';
   $('status').textContent = '老师正在接通…';
   setThinking(true);
@@ -314,12 +344,23 @@ async function startSession(){
     $('micBtn').classList.remove('disabled');
     setCaption('', d.text, d.zh);
     startTimer();
+    S.state = 'idle';
     setStatus('老师说话中…');
-    await playAudio(d.audio);
+    const r = await playAudio(d.audio);
+    handOver(r);
   }catch(e){
     $('status').textContent = '连不上老师：'+e.message;
     $('startBtn').style.display = 'block'; setThinking(false);
   }
+}
+// 老师说完 → 把话筒交回给孩子；若声音没放出来就提示并可点 🎤 重播
+function handOver(r){
+  setThinking(false);
+  if(!S.active) return;
+  if(r && r.reason === 'stopped') return;   // 被孩子打断，交给后面的流程
+  S.state = 'idle';
+  if(r && r.ok){ S.pendingB64 = null; setStatus('点 🎤 继续说'); }
+  else { S.pendingB64 = (r && r.b64) || null; setStatus('声音没放出来，点 🎤 听老师再说一次'); }
 }
 
 function startTimer(){
@@ -343,22 +384,112 @@ function setThinking(on){
   $('teacher').classList.toggle('speaking', on);
 }
 
+function stopAudio(){
+  const r = S.audioResolve; S.audioResolve = null;
+  if(curSrc){ try{ curSrc.onended = null; curSrc.stop(); }catch(e){} curSrc = null; }
+  if(r) r();
+  try{ if(audio && !audio.paused) audio.pause(); }catch(e){}
+  $('teacher').classList.remove('speaking');
+}
+function b64ToBuf(b64){
+  const bin = atob(b64), n = bin.length, u8 = new Uint8Array(n);
+  for(let i=0;i<n;i++) u8[i] = bin.charCodeAt(i);
+  return u8.buffer;
+}
+function clientLog(msg){
+  try{ fetch('/api/client_log', {method:'POST', credentials:'same-origin',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify({msg: String(msg).slice(0, 400)})}); }catch(e){}
+}
+// 播放一段 base64 音频；返回 {ok, reason, b64}，绝不静默卡住
 function playAudio(b64){
   return new Promise(resolve=>{
-    audio.onended = ()=>{ $('teacher').classList.remove('speaking'); resolve(); };
-    audio.onerror = ()=>{ resolve(); };
-    audio.src = 'data:audio/mpeg;base64,' + b64;
-    audio.play().then(()=>{ $('teacher').classList.add('speaking'); }).catch(()=>{
-      setStatus('点 🎤 继续说'); S.state = 'idle'; resolve();
-    });
+    if(!b64){ resolve({ok:false, reason:'empty', b64:''}); return; }
+    let settled = false;
+    const report = (why)=>{ clientLog('play ' + why + ' | ' + (navigator.userAgent || '').slice(0, 120)); };
+    const abortFn = ()=>finish(false, 'stopped');
+    const timer = setTimeout(()=>{ report('timeout'); finish(false, 'timeout'); }, 30000);
+    const finish = (ok, reason)=>{
+      if(settled) return; settled = true;
+      clearTimeout(timer);
+      if(S.audioResolve === abortFn) S.audioResolve = null;
+      $('teacher').classList.remove('speaking');
+      resolve({ok: !!ok, reason: reason || '', b64: ok ? '' : b64});
+    };
+    S.audioResolve = abortFn;
+
+    function elPlay(){
+      if(settled) return;
+      let started = false;
+      audio.onended = ()=>{ finish(started); };
+      audio.onerror = ()=>{ report('el-error'); finish(false, 'error'); };
+      audio.src = 'data:audio/mpeg;base64,' + b64;
+      let p = null;
+      try{ p = audio.play(); }catch(e){ report('el-' + (e.name || 'throw')); finish(false, 'blocked'); return; }
+      if(p && p.then) p.then(()=>{ started = true; $('teacher').classList.add('speaking'); })
+        .catch(e=>{ if(settled) return; report('el-' + ((e && e.name) || 'reject')); finish(false, 'blocked'); });
+    }
+
+    const ac = getAC();
+    if(ac && ac.decodeAudioData){
+      try{
+        let p = null;
+        try{ p = ac.decodeAudioData(b64ToBuf(b64)); }catch(e){ p = null; }
+        if(p && p.then){
+          const go = ()=>{
+            if(settled) return;
+            if(ac.state !== 'running'){ report('ctx-' + ac.state); elPlay(); return; }
+            try{
+              const src = ac.createBufferSource();
+              src.buffer = ab;
+              src.connect(ac.destination);
+              curSrc = src;
+              src.onended = ()=>{ if(curSrc === src) curSrc = null; finish(true); };
+              $('teacher').classList.add('speaking');
+              src.start(0);
+            }catch(e){ report('src-' + (e.name || 'throw')); elPlay(); }
+          };
+          let ab = null;
+          p.then(buf=>{
+            ab = buf;
+            if(settled) return;
+            if(ac.state === 'running'){ go(); return; }
+            const rs = (()=>{ try{ return ac.resume(); }catch(e){ return null; } })();
+            const wait = new Promise(r=>setTimeout(r, 1200));
+            Promise.race([rs || wait, wait]).then(go);
+          }).catch(e=>{ report('decode-' + (e && e.name)); elPlay(); });
+          return;
+        }
+      }catch(e){ report('webaudio-' + (e && e.name)); }
+    }
+    elPlay();
   });
 }
 
 // ---------- 录音 ----------
-function toggleMic(){
+function interruptTurn(){
+  S.gen++;
+  try{ if(S.abort) S.abort.abort(); }catch(e){}
+  S.abort = null;
+  stopAudio();
+  S.state = 'idle';
+  setThinking(false);
+}
+async function toggleMic(){
   if(!S.active) return;
-  if(S.state === 'recording'){ stopRecording(); }
-  else { if(audio && !audio.paused){ audio.pause(); $('teacher').classList.remove('speaking'); } startRecording(); }
+  unlockAudio();
+  if(S.state === 'recording'){ stopRecording(); return; }
+  if(S.state === 'thinking'){ interruptTurn(); startRecording(); return; }
+  // 上一句因为浏览器拦截没放出来 → 点 🎤 先重播这句
+  if(S.pendingB64){
+    const b = S.pendingB64; S.pendingB64 = null;
+    stopAudio();
+    setThinking(true); setStatus('老师说话中…');
+    const r = await playAudio(b);
+    handOver(r);
+    return;
+  }
+  stopAudio();
+  startRecording();
 }
 async function startRecording(){
   if(S.state === 'recording' || S.state === 'thinking') return;
@@ -422,72 +553,98 @@ function setCaption(heard, en, zh){
 }
 // 流式一轮对话：后端按句返回文字+音频，第一句到了就先播，后面边播边合成
 async function streamTurn(blob){
-  const resp = await fetch('/api/chat/turn_stream', {method:'POST', credentials:'same-origin',
-    headers:{'Content-Type': blob.type, 'X-Session-Id': S.sessionId}, body: blob});
-  if(!resp.ok || !resp.body){
-    let e = {}; try{ e = await resp.json(); }catch(_){}
-    throw new Error(e.error || ('错误 ' + resp.status));
-  }
-  const reader = resp.body.getReader();
-  const dec = new TextDecoder();
-  let buf = '', meta = {heard:'', look:false}, reply = '', zh = '', doneReply = null, errMsg = '';
-  const segs = [];
-  let pumping = false;
-  async function pump(){
-    if(pumping) return; pumping = true;
-    try{
-      while(segs.length){
-        const sg = segs.shift();
-        if(sg.audio){ setThinking(true); setStatus('老师说话中…'); await playAudio(sg.audio); }
+  const myGen = S.gen;
+  const ac = new AbortController();
+  S.abort = ac;
+  const abortedRes = ()=>({aborted:true, heard:'', reply:'', look:false});
+  try{
+    const resp = await fetch('/api/chat/turn_stream', {method:'POST', credentials:'same-origin', signal: ac.signal,
+      headers:{'Content-Type': blob.type, 'X-Session-Id': S.sessionId}, body: blob});
+    if(!resp.ok || !resp.body){
+      let e = {}; try{ e = await resp.json(); }catch(_){}
+      throw new Error(e.error || ('错误 ' + resp.status));
+    }
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', meta = {heard:'', look:false}, reply = '', zh = '', doneReply = null, errMsg = '';
+    const segs = [];
+    let pumping = false, voiceOk = true;
+    async function pump(){
+      if(pumping) return; pumping = true;
+      try{
+        while(segs.length){
+          if(myGen !== S.gen){ segs.length = 0; break; }
+          const sg = segs.shift();
+          if(sg.audio){
+            setThinking(true); setStatus('老师说话中…');
+            const pr = await playAudio(sg.audio);
+            if(pr && !pr.ok && pr.reason !== 'stopped') voiceOk = false;
+          }
+        }
+      }finally{ pumping = false; }
+    }
+    function onEvent(ev){
+      if(ev.type === 'meta'){
+        meta = ev;
+        setCaption(ev.heard, '', '');
+      } else if(ev.type === 'seg'){
+        reply += (reply ? ' ' : '') + ev.text;
+        setCaption(meta.heard, reply, zh);
+        segs.push(ev);
+        pump();
+      } else if(ev.type === 'zh'){
+        zh = ev.text || '';
+        setCaption(meta.heard, reply, zh);
+      } else if(ev.type === 'done'){
+        doneReply = ev.reply;
+        if(ev.zh) zh = ev.zh;
+        if(!reply && ev.reply) reply = ev.reply;
+        setCaption(meta.heard, reply, zh);
       }
-    }finally{ pumping = false; }
-  }
-  function onEvent(ev){
-    if(ev.type === 'meta'){
-      meta = ev;
-      setCaption(ev.heard, '', '');
-    } else if(ev.type === 'seg'){
-      reply += (reply ? ' ' : '') + ev.text;
-      setCaption(meta.heard, reply, zh);
-      segs.push(ev);
-      pump();
-    } else if(ev.type === 'zh'){
-      zh = ev.text || '';
-      setCaption(meta.heard, reply, zh);
-    } else if(ev.type === 'done'){
-      doneReply = ev.reply;
-      if(ev.zh) zh = ev.zh;
-      if(!reply && ev.reply) reply = ev.reply;
-      setCaption(meta.heard, reply, zh);
     }
-  }
-  while(true){
-    const r = await reader.read();
-    if(r.done) break;
-    buf += dec.decode(r.value, {stream:true});
-    let i;
-    while((i = buf.indexOf('\n')) >= 0){
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i+1);
-      if(!line) continue;
-      try{ onEvent(JSON.parse(line)); }catch(_){}
+    while(true){
+      const r = await reader.read();
+      if(r.done) break;
+      if(myGen !== S.gen){ try{ reader.cancel(); }catch(_){} break; }
+      buf += dec.decode(r.value, {stream:true});
+      let i;
+      while((i = buf.indexOf('\n')) >= 0){
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i+1);
+        if(!line) continue;
+        try{ onEvent(JSON.parse(line)); }catch(_){}
+      }
     }
+    if(myGen !== S.gen) return abortedRes();
+    if(buf.trim()){ try{ onEvent(JSON.parse(buf)); }catch(_){} }
+    while(pumping && myGen === S.gen) await new Promise(r=>setTimeout(r, 40));
+    if(myGen !== S.gen) return abortedRes();
+    if(segs.length){ await pump(); while(pumping && myGen === S.gen) await new Promise(r=>setTimeout(r, 40)); }
+    if(myGen !== S.gen) return abortedRes();
+    return {heard: meta.heard, reply: doneReply || reply, look: meta.look, voiceOk};
+  }catch(e){
+    if(myGen !== S.gen || (e && e.name === 'AbortError')) return abortedRes();
+    throw e;
+  }finally{
+    if(S.abort === ac) S.abort = null;
   }
-  if(buf.trim()){ try{ onEvent(JSON.parse(buf)); }catch(_){} }
-  while(pumping) await new Promise(r=>setTimeout(r, 40));
-  if(segs.length){ await pump(); while(pumping) await new Promise(r=>setTimeout(r, 40)); }
-  return {heard: meta.heard, reply: doneReply || reply, look: meta.look};
 }
 
 async function onRecStop(){
+  const myGen = S.gen;
   const blob = new Blob(S.chunks, {type: S.rec.mimeType || 'audio/webm'});
   if(blob.size < 800){ S.state = 'idle'; setStatus('没听清，再说一次吧'); return; }
   setThinking(true);
   try{
     const d = await streamTurn(blob);
+    if(myGen !== S.gen || d.aborted) return;
     setThinking(false);
     if(d.look && S.active){ await lookAtChild(); }
-    else if(S.active){ S.state = 'idle'; setStatus('点 🎤 继续说'); }
+    else if(S.active){
+      S.state = 'idle';
+      setStatus(d.voiceOk === false ? '声音没放出来，点 🎤 继续说' : '点 🎤 继续说');
+    }
   }catch(e){
+    if(myGen !== S.gen) return;
     setThinking(false); S.state = 'idle'; setStatus('出了点问题：'+e.message);
   }
 }
@@ -495,7 +652,7 @@ async function onRecStop(){
 // ---------- 摄像头 ----------
 async function lookAtChild(){
   if(!S.active || S.state === 'thinking') return;
-  if(audio && !audio.paused){ audio.pause(); $('teacher').classList.remove('speaking'); }
+  if(audio && !audio.paused){ stopAudio(); }
   setStatus('让老师看看…'); setThinking(true);
   try{
     const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user', width:{ideal:1280}, height:{ideal:720}}, audio:false});
@@ -513,9 +670,8 @@ async function lookAtChild(){
     const d = await api('/api/chat/look', {method:'POST', headers:{'Content-Type':'image/jpeg','X-Session-Id':S.sessionId}, body: blob});
     setCaption('', d.reply, d.zh);
     setThinking(false); setStatus('老师说话中…');
-    await playAudio(d.audio);
-    S.state = 'idle';
-    if(S.active) setStatus('点 🎤 继续说');
+    const r = await playAudio(d.audio);
+    handOver(r);
   }catch(e){
     setThinking(false); S.state = 'idle';
     setStatus('摄像头打不开：'+(e.message||'请允许使用摄像头'));
@@ -529,7 +685,11 @@ async function endSession(reason){
   clearInterval(S.timer);
   $('micBtn').classList.add('disabled'); $('micBtn').classList.remove('listening');
   if(S.state === 'recording') stopRecording();
-  try{ audio.pause(); }catch(e){}
+  S.gen++;
+  try{ if(S.abort) S.abort.abort(); }catch(e){}
+  S.abort = null;
+  stopAudio();
+  S.pendingB64 = null;
   const sid = S.sessionId;
   S.sessionId = null;
   S.state = 'thinking';

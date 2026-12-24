@@ -3,6 +3,8 @@
 import os, json, sqlite3, uuid, hashlib, secrets, time, base64, asyncio, re, datetime, io
 from pathlib import Path
 import edge_tts, httpx
+import logging
+log = logging.getLogger("uvicorn.error")
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
 import uvicorn
@@ -775,7 +777,8 @@ async def api_chat_turn_stream(request: Request):
     async def safe_tts(text):
         try:
             return await tts(text, s["voice"], s["speed"])
-        except Exception:
+        except Exception as e:
+            log.warning("safe_tts failed: %r | text=%r", e, text[:60])
             return ""
 
     async def gen():
@@ -838,11 +841,20 @@ async def api_chat_turn_stream(request: Request):
             while pending:
                 t_text, t_task = pending.pop(0)
                 yield ev({"type": "seg", "text": t_text, "audio": await t_task})
-        finally:
-            await asyncio.gather(ptask, return_exceptions=True)
-            for _, t in pending:
+        except BaseException:
+            # 客户端断线/孩子打断：把 LLM 流和 TTS 任务停掉，别再白烧 token
+            # 注意：正常结束绝不能取消 zh_t —— 否则后面的 await zh_t 会抛 CancelledError 把流打断
+            stop = [t for _, t in pending] + ([ptask] if ptask is not None else [])
+            if zh_t is not None and not zh_t.done():
+                stop.append(zh_t)
+            for t in stop:
                 if not t.done():
                     t.cancel()
+            try:
+                await asyncio.gather(*stop, return_exceptions=True)
+            except BaseException:
+                pass
+            raise
         full = re.sub(r"\[.*?\]", "", full).strip()
         if not full:
             full = "Sorry, I lost my words for a second. Can you say it again?"
@@ -853,8 +865,10 @@ async def api_chat_turn_stream(request: Request):
         zh = ""
         if zh_t is not None:
             try:
-                zh = await zh_t
+                zh = await asyncio.wait_for(zh_t, timeout=10)
             except Exception:
+                if not zh_t.done():
+                    zh_t.cancel()
                 zh = ""
         yield ev({"type": "zh", "text": zh})
         yield ev({"type": "done", "reply": full, "zh": zh})
@@ -887,6 +901,21 @@ async def api_chat_look(request: Request):
     save_msg(sid, a["id"], "teacher", reply)
     audio, zh = await asyncio.gather(tts(reply, s["voice"], s["speed"]), translate_zh(reply))
     return {"reply": reply, "zh": zh, "audio": audio}
+
+
+@app.post("/api/client_log")
+async def api_client_log(request: Request):
+    """浏览器端的播放/录音异常回传，方便排查（只写日志，不改任何数据）"""
+    a = acct_from_req(request)
+    if not a:
+        return JSONResponse({"error": "unauthorized"}, status_code=401)
+    try:
+        body = await request.json()
+        msg = str(body.get("msg", ""))[:400]
+    except Exception:
+        msg = "(bad body)"
+    log.warning("client_log[%s]: %s", a.get("username", "?"), msg)
+    return {"ok": True}
 
 
 @app.post("/api/chat/end")
