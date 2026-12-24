@@ -18,8 +18,9 @@ STATIC = Path(__file__).parent / "static"
 
 
 def _read_version():
-    """版本号唯一来源：仓库根目录的 VERSION 文件（容器里在 /app/VERSION）"""
-    for p in (Path(__file__).resolve().parent.parent / "VERSION", Path(__file__).resolve().parent / "VERSION"):
+    """版本号唯一来源：项目根目录的 VERSION 文件（/base/VERSION 或镜像里的 /app/VERSION）"""
+    for p in (BASE / "VERSION", Path(__file__).resolve().parent.parent / "VERSION",
+              Path(__file__).resolve().parent / "VERSION", Path("/app/VERSION")):
         try:
             v = p.read_text().strip()
             if v:
